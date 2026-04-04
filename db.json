@@ -1,0 +1,190 @@
+{
+  "users": [
+    {
+      "_id": "268960a9af3fa9a4a8a4d149",
+      "name": "Khanak Verma",
+      "email": "khanak@vit.edu",
+      "password": "Potato_09",
+      "role": "student",
+      "createdAt": "2026-04-04T20:01:56.195Z"
+    },
+    {
+      "_id": "a26baeb71b6f46c6ad5d967e",
+      "name": "Archee Jha",
+      "email": "admin@vit.edu",
+      "password": "Potato_09",
+      "role": "admin",
+      "createdAt": "2026-04-04T20:05:15.355Z"
+    }
+  ],
+  "items": [
+    {
+      "type": "found",
+      "name": "bottle",
+      "category": "Others",
+      "description": "blue, tupperware",
+      "location": "library",
+      "date": "2026-04-01",
+      "color": "",
+      "imageUrl": "https://www.carrefourksa.com/mafsau/en/drink-lunch/tupperware-light-blue-eco-freezer-plastic-bottle-880ml/p/6287042081059",
+      "reportedBy": "S2hhbmFrdjA5MDhAZ21haWwu",
+      "_id": "b772172a5255f53b7853ddb1",
+      "createdAt": "2026-04-01T19:17:40.426Z",
+      "status": "reported"
+    }
+  ],
+  "claims": [],
+  "notifications": [
+    {
+      "_id": "47c83e42c90efaa0d3e4d520",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"bottle\" has been scheduled for 2026-04-02 at 11:30. Location: Campus Security Office (Main Building).",
+      "type": "meeting",
+      "read": true,
+      "createdAt": "2026-04-01T18:57:53.093Z"
+    },
+    {
+      "_id": "4cf1d615116f06b41a2e9134",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"scarf\" has been scheduled for 2026-04-02 at 00:37. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": true,
+      "createdAt": "2026-04-01T19:05:16.226Z"
+    },
+    {
+      "_id": "e09faa3a204a88e83356e317",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"phone\" has been scheduled for  at . Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-01T19:30:50.392Z"
+    },
+    {
+      "_id": "d40e50429251b9195c9c4321",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"earpods\" has been scheduled for 2026-03-29 at 10:07. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-01T19:37:46.003Z"
+    },
+    {
+      "_id": "ef51719fafda028bb2f28ebd",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"keychain\" has been scheduled for 2026-04-01 at 13:14. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-01T19:44:46.623Z"
+    },
+    {
+      "_id": "273beb1914d687ec140016ff",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"scarf\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-01T19:48:37.769Z"
+    },
+    {
+      "_id": "ce3365913a6e74e6562151da",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"earpods\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-01T19:48:52.101Z"
+    },
+    {
+      "_id": "a42054fe9818b17aa180d594",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"bottle\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-01T20:04:00.838Z"
+    },
+    {
+      "_id": "98302edbc40b1060672c49e2",
+      "userId": "6c769353df1bde24e594ac66",
+      "userEmail": "khanak@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"phone\" has been scheduled for 2026-04-05 at 12:35. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-04T20:05:48.504Z"
+    },
+    {
+      "_id": "304c86c574214f67f7c3fd11",
+      "userId": "268960a9af3fa9a4a8a4d149",
+      "userEmail": "khanak@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"iphone\" has been scheduled for 2026-04-06 at 10:36. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:09.476Z"
+    },
+    {
+      "_id": "515c7ceb328460016bcffd3d",
+      "userId": "6c769353df1bde24e594ac66",
+      "userEmail": "khanak@vit.edu",
+      "title": "Meeting Scheduled",
+      "message": "A verification meeting for your item \"bottle\" has been scheduled for 2026-04-05 at 14:36. Location: Campus Security Office (Main Gate).",
+      "type": "meeting",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:28.922Z"
+    },
+    {
+      "_id": "d62345ec7aa2eb63d0869121",
+      "userId": "268960a9af3fa9a4a8a4d149",
+      "userEmail": "khanak@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"iphone\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:34.458Z"
+    },
+    {
+      "_id": "ba5f122729963caf6f2dd1c7",
+      "userId": "6c769353df1bde24e594ac66",
+      "userEmail": "khanak@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"phone\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:42.485Z"
+    },
+    {
+      "_id": "8fb9f4edeabc3d4c095d60c8",
+      "userId": "6c769353df1bde24e594ac66",
+      "userEmail": "khanak@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"bottle\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:49.564Z"
+    },
+    {
+      "_id": "d384b2937955aa3a0b97a1a4",
+      "userId": "YXJjaGVlQHZpdC5lZHU",
+      "userEmail": "archee@vit.edu",
+      "title": "Claim Approved",
+      "message": "Your claim for the item \"keychain\" has been approved and verified. You can now collect your item.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-04-04T20:06:56.031Z"
+    }
+  ],
+  "returnedCount": 4
+}

@@ -1,0 +1,8 @@
+{
+  "name": "FoundIT - Campus Lost & Found",
+  "description": "An official AI-powered management system for reporting and tracking lost and found items on campus.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}

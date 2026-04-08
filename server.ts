@@ -6,6 +6,9 @@ import dotenv from "dotenv";
 
 import fs from "fs";
 
+import mongoose from "mongoose";
+import { User, Item, Claim, Notification, Stats } from "./src/lib/models.js";
+
 dotenv.config();
 
 const app = express();
@@ -19,28 +22,50 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Health check
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({ 
+    status: "ok", 
+    timestamp: new Date().toISOString(), 
+    mongodb: mongoose.connection.readyState === 1 ? "connected" : "disconnected" 
+  });
 });
 
-// Mock Database Store
-let users: any[] = [];
-let items: any[] = [];
-let claims: any[] = [];
-let notifications: any[] = [];
-let returnedCount = 0;
+// MongoDB Connection
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/foundit";
 
-// Load data from file if exists
-if (fs.existsSync(DB_FILE)) {
+mongoose.connect(MONGODB_URI)
+  .then(async () => {
+    console.log("Connected to MongoDB");
+    await migrateData();
+  })
+  .catch(err => console.error("MongoDB connection error:", err));
+
+async function migrateData() {
+  if (!fs.existsSync(DB_FILE)) return;
+  
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, "utf-8"));
-    users = data.users || [];
-    items = data.items || [];
-    claims = data.claims || [];
-    notifications = data.notifications || [];
-    returnedCount = data.returnedCount || 0;
-    console.log("Data loaded from db.json");
+    const userCount = await User.countDocuments();
+    
+    if (userCount === 0 && data.users && data.users.length > 0) {
+      console.log("Migrating data from db.json to MongoDB...");
+      
+      // Migrate Users
+      if (data.users?.length) await User.insertMany(data.users);
+      // Migrate Items
+      if (data.items?.length) await Item.insertMany(data.items);
+      // Migrate Claims
+      if (data.claims?.length) await Claim.insertMany(data.claims);
+      // Migrate Notifications
+      if (data.notifications?.length) await Notification.insertMany(data.notifications);
+      // Migrate Stats
+      if (data.returnedCount !== undefined) {
+        await Stats.findOneAndUpdate({}, { returnedCount: data.returnedCount }, { upsert: true });
+      }
+      
+      console.log("Migration complete!");
+    }
   } catch (err) {
-    console.error("Failed to load db.json", err);
+    console.error("Migration failed:", err);
   }
 }
 
@@ -60,33 +85,32 @@ const sendEmail = async (to: string, subject: string, message: string) => {
   }
 };
 
-const saveToDb = () => {
+app.get("/api/stats", async (req, res) => {
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify({ users, items, claims, notifications, returnedCount }, null, 2));
-  } catch (err) {
-    console.error("Failed to save to db.json", err);
-  }
-};
+    const [itemsCount, usersCount, pendingClaimsCount, stats] = await Promise.all([
+      Item.countDocuments(),
+      User.countDocuments(),
+      Claim.countDocuments({ status: "pending" }),
+      Stats.findOne()
+    ]);
 
-app.get("/api/stats", (req, res) => {
-  res.json({
-    itemsReported: items.length,
-    successfullyReturned: returnedCount,
-    activeUsers: users.length,
-    pendingClaims: claims.filter(c => c.status === "pending").length
-  });
+    res.json({
+      itemsReported: itemsCount,
+      successfullyReturned: stats?.returnedCount || 0,
+      activeUsers: usersCount,
+      pendingClaims: pendingClaimsCount
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch stats" });
+  }
 });
 
 // API Routes
 app.get("/api/items", async (req, res) => {
   console.log("GET /api/items");
   try {
-    // Simulate population
-    const populatedItems = items.map(item => ({
-      ...item,
-      reportedBy: users.find(u => u._id === item.reportedBy) || { name: "Unknown User", role: "student" }
-    }));
-    res.json(populatedItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    const allItems = await Item.find().populate("reportedBy", "name role").sort({ createdAt: -1 });
+    res.json(allItems);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch items" });
   }
@@ -97,14 +121,14 @@ app.post("/api/items", async (req, res) => {
     console.log("Reporting item:", req.body);
     const { name, category, location, description, type } = req.body;
 
-    // Check for duplicates: Same type, name, category, location, and description
-    const isDuplicate = items.some(item => 
-      item.type === type &&
-      item.name.toLowerCase().trim() === name.toLowerCase().trim() &&
-      item.category === category &&
-      item.location.toLowerCase().trim() === location.toLowerCase().trim() &&
-      item.description.toLowerCase().trim() === description.toLowerCase().trim()
-    );
+    // Check for duplicates
+    const isDuplicate = await Item.findOne({
+      type,
+      name: { $regex: new RegExp(`^${name.trim()}$`, "i") },
+      category,
+      location: { $regex: new RegExp(`^${location.trim()}$`, "i") },
+      description: { $regex: new RegExp(`^${description.trim()}$`, "i") }
+    });
 
     if (isDuplicate) {
       return res.status(400).json({ 
@@ -113,14 +137,11 @@ app.post("/api/items", async (req, res) => {
       });
     }
 
-    const newItem = {
+    const newItem = new Item({
       ...req.body,
-      _id: [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''),
-      createdAt: new Date().toISOString(),
       status: req.body.status || "reported"
-    };
-    items.push(newItem);
-    saveToDb();
+    });
+    await newItem.save();
     res.status(201).json(newItem);
   } catch (err) {
     console.error("Failed to report item:", err);
@@ -130,14 +151,9 @@ app.post("/api/items", async (req, res) => {
 
 app.get("/api/items/:id", async (req, res) => {
   try {
-    const item = items.find(i => i._id === req.params.id);
+    const item = await Item.findById(req.params.id).populate("reportedBy", "name role");
     if (!item) return res.status(404).json({ error: "Item not found" });
-    
-    const populatedItem = {
-      ...item,
-      reportedBy: users.find(u => u._id === item.reportedBy) || { name: "Unknown User", role: "student" }
-    };
-    res.json(populatedItem);
+    res.json(item);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch item" });
   }
@@ -146,13 +162,19 @@ app.get("/api/items/:id", async (req, res) => {
 app.get("/api/claims", async (req, res) => {
   console.log("GET /api/claims");
   try {
-    // In a real app, check for admin role here
-    const populatedClaims = claims.map(claim => ({
-      ...claim,
-      item: items.find(i => i._id === claim.itemId),
-      user: users.find(u => u._id === claim.userId)
+    const allClaims = await Claim.find()
+      .populate("itemId")
+      .populate("userId", "name email role")
+      .sort({ createdAt: -1 });
+    
+    // Map to match the expected structure if needed, but populate usually handles it
+    const populatedClaims = allClaims.map(claim => ({
+      ...claim.toObject(),
+      item: claim.itemId,
+      user: claim.userId
     }));
-    res.json(populatedClaims.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    
+    res.json(populatedClaims);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch claims" });
   }
@@ -160,27 +182,34 @@ app.get("/api/claims", async (req, res) => {
 
 app.post("/api/claims", async (req, res) => {
   try {
-    const { userPhone } = req.body;
-    const phoneRegex = /^\d{10}$/;
-    if (!userPhone || !phoneRegex.test(userPhone)) {
-      return res.status(400).json({ error: "Phone number must be exactly 10 digits" });
+    const { itemId, userId, userPhone } = req.body;
+    
+    // Check if user already has a claim for this item
+    const existingClaim = await Claim.findOne({ itemId, userId });
+    if (existingClaim) {
+      return res.status(400).json({ 
+        error: "Duplicate Claim", 
+        message: "You have already submitted a claim for this item. Please check your dashboard for updates." 
+      });
     }
 
-    const newClaim = {
+    const phoneRegex = /^[1-9]\d{9}$/;
+    if (!userPhone || !phoneRegex.test(userPhone)) {
+      return res.status(400).json({ error: "Phone number must be exactly 10 digits and cannot start with 0" });
+    }
+
+    const newClaim = new Claim({
       ...req.body,
-      _id: [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''),
-      createdAt: new Date().toISOString(),
       status: "pending"
-    };
-    claims.push(newClaim);
+    });
+    await newClaim.save();
     
     // Update item status to claimed if it was reported
-    const item = items.find(i => i._id === newClaim.itemId);
-    if (item && item.status === "reported") {
-      item.status = "claimed";
-    }
+    await Item.findOneAndUpdate(
+      { _id: itemId, status: "reported" },
+      { status: "claimed" }
+    );
     
-    saveToDb();
     res.status(201).json(newClaim);
   } catch (err) {
     res.status(400).json({ error: "Failed to submit claim" });
@@ -189,44 +218,33 @@ app.post("/api/claims", async (req, res) => {
 
 app.patch("/api/claims/:id", async (req, res) => {
   try {
-    const claimIndex = claims.findIndex(c => c._id === req.params.id);
-    if (claimIndex === -1) return res.status(404).json({ error: "Claim not found" });
+    const claim = await Claim.findById(req.params.id);
+    if (!claim) return res.status(404).json({ error: "Claim not found" });
     
-    claims[claimIndex] = { ...claims[claimIndex], ...req.body };
+    Object.assign(claim, req.body);
+    await claim.save();
     
-    // If claim is approved or scheduled, update item status
-    const claim = claims[claimIndex];
-    const itemIndex = items.findIndex(i => i._id === claim.itemId);
-    const item = itemIndex !== -1 ? items[itemIndex] : null;
+    const item = await Item.findById(claim.itemId);
     
-    if (itemIndex !== -1) {
+    if (item) {
       if (claim.status === "approved") {
-        // Create a notification before deleting everything
-        const notification = {
-          _id: [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''),
+        // Create a notification
+        const notification = new Notification({
           userId: claim.userId,
           userEmail: claim.userEmail,
           title: "Claim Approved",
-          message: `Your claim for the item "${item?.name}" has been approved and verified. You can now collect your item.`,
+          message: `Your claim for the item "${item.name}" has been approved and verified. You can now collect your item.`,
           type: "success",
-          read: false,
-          createdAt: new Date().toISOString()
-        };
-        notifications.push(notification);
+          read: false
+        });
+        await notification.save();
 
         // Increment returned items count
-        returnedCount++;
+        await Stats.findOneAndUpdate({}, { $inc: { returnedCount: 1 } }, { upsert: true });
         
-        // Delete the item from the database
-        items.splice(itemIndex, 1);
-        // Delete all other claims for this item
-        for (let i = claims.length - 1; i >= 0; i--) {
-          if (claims[i].itemId === claim.itemId) {
-            claims.splice(i, 1);
-          }
-        }
-        
-        saveToDb();
+        // Delete the item and other claims
+        await Item.findByIdAndDelete(claim.itemId);
+        await Claim.deleteMany({ itemId: claim.itemId });
         
         // Send Email Notification
         await sendEmail(
@@ -239,35 +257,29 @@ app.patch("/api/claims/:id", async (req, res) => {
       }
       
       if (claim.status === "scheduled") {
-        items[itemIndex].status = "claimed";
+        item.status = "claimed";
+        await item.save();
+        
+        const notification = new Notification({
+          userId: claim.userId,
+          userEmail: claim.userEmail,
+          title: "Meeting Scheduled",
+          message: `A verification meeting for your item "${item.name}" has been scheduled for ${claim.meetingDate} at ${claim.meetingTime}. Location: ${claim.meetingLocation}.`,
+          type: "meeting",
+          read: false
+        });
+        await notification.save();
+        
+        // Send Email Notification
+        await sendEmail(
+          claim.userEmail, 
+          "Meeting Scheduled - FoundIT", 
+          notification.message
+        );
       }
     }
 
-    saveToDb();
-    res.json(claims[claimIndex]);
-    
-    // If claim is scheduled, create a notification
-    if (req.body.status === "scheduled" && item) {
-      const notification = {
-        _id: [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''),
-        userId: claim.userId,
-        userEmail: claim.userEmail,
-        title: "Meeting Scheduled",
-        message: `A verification meeting for your item "${item.name}" has been scheduled for ${claim.meetingDate} at ${claim.meetingTime}. Location: ${claim.meetingLocation}.`,
-        type: "meeting",
-        read: false,
-        createdAt: new Date().toISOString()
-      };
-      notifications.push(notification);
-      saveToDb();
-      
-      // Send Email Notification
-      await sendEmail(
-        claim.userEmail, 
-        "Meeting Scheduled - FoundIT", 
-        notification.message
-      );
-    }
+    res.json(claim);
   } catch (err) {
     res.status(400).json({ error: "Failed to update claim" });
   }
@@ -275,98 +287,104 @@ app.patch("/api/claims/:id", async (req, res) => {
 
 app.delete("/api/claims/:id", async (req, res) => {
   try {
-    const claimIndex = claims.findIndex(c => c._id === req.params.id);
-    if (claimIndex === -1) return res.status(404).json({ error: "Claim not found" });
+    const claim = await Claim.findById(req.params.id);
+    if (!claim) return res.status(404).json({ error: "Claim not found" });
     
-    const claim = claims[claimIndex];
-    claims.splice(claimIndex, 1);
+    const itemId = claim.itemId;
+    await Claim.findByIdAndDelete(req.params.id);
     
     // Reset item status if no other claims exist
-    const remainingClaimsForItem = claims.filter(c => c.itemId === claim.itemId);
-    if (remainingClaimsForItem.length === 0) {
-      const item = items.find(i => i._id === claim.itemId);
-      if (item && item.status === "claimed") {
-        item.status = "reported";
-      }
+    const remainingClaimsCount = await Claim.countDocuments({ itemId });
+    if (remainingClaimsCount === 0) {
+      await Item.findOneAndUpdate(
+        { _id: itemId, status: "claimed" },
+        { status: "reported" }
+      );
     }
 
-    saveToDb();
     res.json({ message: "Claim deleted successfully" });
   } catch (err) {
     res.status(500).json({ error: "Failed to delete claim" });
   }
 });
 
-// Mock User Registration & Login
-app.post("/api/auth/register", (req, res) => {
-  const { name, email, password } = req.body;
-  
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: "All fields are required" });
-  }
-
-  const existing = users.find(u => u.email === email);
-  if (existing) {
-    return res.status(400).json({ error: "Email already registered" });
-  }
-
-  const newUser = {
-    _id: [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''),
-    name,
-    email,
-    password, // In a real app, hash this!
-    role: email.includes("admin") ? "admin" : email.includes("security") ? "security" : "student",
-    createdAt: new Date().toISOString()
-  };
-
-  users.push(newUser);
-  saveToDb();
-  
-  // Don't send password back
-  const { password: _, ...userWithoutPassword } = newUser;
-  res.status(201).json(userWithoutPassword);
-});
-
-app.post("/api/auth/login", (req, res) => {
-  const { email, password } = req.body;
-  
-  if (!email || !password) {
-    return res.status(400).json({ error: "Email and password are required" });
-  }
-
-  const user = users.find(u => u.email === email);
-  if (!user || user.password !== password) {
-    return res.status(401).json({ error: "Invalid email or password" });
-  }
-
-  // Don't send password back
-  const { password: _, ...userWithoutPassword } = user;
-  res.json(userWithoutPassword);
-});
-
-app.get("/api/notifications/:email", (req, res) => {
-  console.log("GET /api/notifications", req.params.email);
-  const userNotifications = notifications.filter(n => n.userEmail === req.params.email);
-  res.json(userNotifications.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-});
-
-app.patch("/api/notifications/read-all/:email", (req, res) => {
-  notifications.forEach(n => {
-    if (n.userEmail === req.params.email) {
-      n.read = true;
+// User Registration & Login
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: "All fields are required" });
     }
-  });
-  saveToDb();
-  res.json({ success: true });
+
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(400).json({ error: "Email already registered" });
+    }
+
+    const newUser = new User({
+      name,
+      email,
+      password, // In a real app, hash this!
+      role: email.includes("admin") ? "admin" : email.includes("security") ? "security" : "student"
+    });
+
+    await newUser.save();
+    
+    const userWithoutPassword = newUser.toObject();
+    delete userWithoutPassword.password;
+    res.status(201).json(userWithoutPassword);
+  } catch (err) {
+    res.status(400).json({ error: "Registration failed" });
+  }
 });
 
-app.patch("/api/notifications/:id/read", (req, res) => {
-  const notification = notifications.find(n => n._id === req.params.id);
-  if (notification) {
-    notification.read = true;
-    saveToDb();
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    
+    if (!email || !password) {
+      return res.status(400).json({ error: "Email and password are required" });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user || user.password !== password) {
+      return res.status(401).json({ error: "Invalid email or password" });
+    }
+
+    const userWithoutPassword = user.toObject();
+    delete userWithoutPassword.password;
+    res.json(userWithoutPassword);
+  } catch (err) {
+    res.status(500).json({ error: "Login failed" });
   }
-  res.json({ success: true });
+});
+
+app.get("/api/notifications/:email", async (req, res) => {
+  try {
+    const userNotifications = await Notification.find({ userEmail: req.params.email }).sort({ createdAt: -1 });
+    res.json(userNotifications);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch notifications" });
+  }
+});
+
+app.patch("/api/notifications/read-all/:email", async (req, res) => {
+  try {
+    await Notification.updateMany({ userEmail: req.params.email }, { read: true });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to update notifications" });
+  }
+});
+
+app.patch("/api/notifications/:id/read", async (req, res) => {
+  try {
+    await Notification.findByIdAndUpdate(req.params.id, { read: true });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to update notification" });
+  }
 });
 
 // Vite middleware for development

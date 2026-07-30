@@ -73,7 +73,7 @@ Ensure you have the following installed before starting:
 
 ---
 
-## 📥 1. Clone the Repository
+## 📥 Clone the Repository
 
 ```bash
 git clone https://github.com/your-username/FoundIT.git

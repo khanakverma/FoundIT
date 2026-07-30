@@ -39,7 +39,7 @@
 * **MongoDB** — Persistent primary database
 * **MongoMemoryServer** — High-availability fallback engine
 
-### **Testing & QA**
+### **Testing**
 * **Playwright** — End-to-end automated UI testing (28+ test suites)
 
 ---
@@ -98,19 +98,8 @@ npm install
 
 ### Create Environment Variables
 
-Create a `.env` file inside the `backend` directory.
+Create a `.env` file inside the `backend` directory. Copy paste the contents of `.env.example` file and edit the API key and Mongo DB URL.
 
-```env
-PORT=5000
-NODE_ENV=development
-
-MONGO_URI=your_mongodb_connection_string
-
-GEMINI_API_KEY=your_gemini_api_key
-
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRE=30d
-```
 
 ### Start the Backend Server
 
